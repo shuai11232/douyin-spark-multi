@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff9f6">
+<meta name="referrer" content="no-referrer">
+<title>续火花 · 个人控制台</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="fire" x1=".32" x2=".66" y2="1"><stop stop-color="#ffab51"/><stop offset=".55" stop-color="#ff6545"/><stop offset="1" stop-color="#ff4260"/></linearGradient>
+<linearGradient id="warm" x1=".5" x2=".45" y2=".96"><stop stop-color="#fff8c5"/><stop offset="1" stop-color="#ffb161"/></linearGradient>
+<symbol id="mark" viewBox="0 0 40 44">
+<path fill="url(#fire)" d="M20 43C2 43-5 24 6 11q2-2 3 1l2 4Q20 11 17 3q-1-3 2-2 13 6 13 18 2-1 3-4 1-2 2 0c7 16-3 28-17 28Z"/>
+<path fill="#fff4dc" d="M20 39C11 39 9 30 15 25q1 4 3 4 3-4 2-9c12 9 9 19 0 19Z"/>
+</symbol>
+<symbol id="friend" viewBox="0 0 270 230">
+<ellipse cx="138" cy="210" rx="46" ry="6" fill="#f59a72" opacity=".23"/>
+<path d="M32 140C-24 203 152 163 214 104 277 44 203 46 191 50" stroke="#fff" fill="none" stroke-width="2" stroke-dasharray="5 6"/>
+<g fill="#ff9b40"><path d="M222 23q3 14 15 16-12 2-15 16-3-14-15-16 12-2 15-16"/><circle r="4" cx="65" cy="53"/><circle r="3" cx="203" cy="182"/></g>
+<path d="M138 191c-54 5-91-29-78-84 3-12 15-29 21-34q5-4 5 4 0 14 7 21c29-27 36-48 30-75q-2-8 7-4c23 11 48 34 50 68q9-7 11-18 2-6 6 0c32 52 18 113-59 122" fill="url(#fire)"/>
+<path d="M74 114q1-9 6-15m57-67q16 10 23 26" fill="none" stroke="#ffd38b" stroke-width="5" stroke-linecap="round"/>
+<path d="M138 184c-37 1-64-30-37-71q7 19 18 15 19-17 17-40 44 22 44 56c0 21-14 38-42 40" fill="url(#warm)"/>
+<g fill="#632e2e"><ellipse cx="116" cy="145" rx="4" ry="6"/><ellipse cx="158" cy="145" rx="4" ry="6"/></g>
+<path d="M130 152q7 9 14 0" fill="none" stroke="#632e2e" stroke-linecap="round" stroke-width="3.6"/>
+<g fill="#ff8067"><ellipse cx="105" cy="155" rx="7" ry="4"/><ellipse cx="169" cy="155" rx="7" ry="4"/></g>
+<path d="M44 89q2 10 11 12-9 1-11 11-2-10-10-11 8-2 10-12M226 113q3 16 17 19-14 3-17 19-3-16-17-19 14-3 17-19" fill="#fff"/>
+<path d="M61 158c-38 17-13 37 30 34 49-3 93-13 117-31" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".88"/>
+<path d="M51 175q2 11 11 13-9 2-11 12-2-10-11-12 9-2 11-13" fill="#ff9953"/>
+</symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></symbol>
+<symbol id="logout" viewBox="0 0 24 24"><path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M10 12h11m-5-5 5 5-5 5"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v1"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="off" viewBox="0 0 24 24"><path d="M3 3l18 18M9 5q8-1 13 7l-3 4m-3 2Q8 21 2 12l3-4m4 2a3.5 3.5 0 0 0 5 5"/></symbol>
+<symbol id="qr" viewBox="0 0 24 24"><path d="M3 9V3h6v6zm12 0V3h6v6zM3 21v-6h6v6zm11-7h2v2h-2zm0 6h1m5-6v1m0 4v2h-2"/></symbol>
+<symbol id="edit" viewBox="0 0 24 24"><path d="M16 4l4 4-12 12-5 1 1-5zm-3 3 4 4M14 21h7"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="ico-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+<symbol id="smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5q3.5 3 7 0M9 10h.01M15 10h.01"/></symbol>
+<symbol id="send" viewBox="0 0 24 24"><path d="M21 3 3 10l8 3 3 8zM11 13 21 3"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><circle r="9" cx="12" cy="12"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6M3 15v6h6M21 9V3h-6m6 12v6h-6"/></symbol>
+<symbol id="alert" viewBox="0 0 24 24"><circle r="9" cx="12" cy="12"/><path d="M12 7v6m0 3v1"/></symbol>
+</defs></svg>
+<div id="loading" class="loading"><svg class="mark"><use href="#mark"/></svg>正在连接控制台…</div>
+<main id="gate" hidden>
+  <section class="gatebox">
+    <div class="hero">
+      <svg class="art" aria-hidden="true"><use href="#friend"/></svg>
+      <h1>续火花</h1>
+      <p>为每天的问候，留一点时间。</p>
+    </div>
+    <form id="auth" method="post" action="/api/auth" autocomplete="off">
+      <h2 id="gate-title">登录控制台</h2>
+      <div class="tabset" role="group" aria-label="选择登录或注册"><button type="button" data-act="signin" class="selected" aria-pressed="true">登录</button><button type="button" data-act="signup" aria-pressed="false">注册</button></div>
+      <label for="user">用户名</label>
+      <div class="field"><svg class="icon"><use href="#person"/></svg><input id="user" type="text" name="username" placeholder="请输入用户名" autocomplete="off" autocapitalize="none" spellcheck="false" required></div>
+      <p id="userhelp" hidden>3–24 位，支持中文、英文字母、数字和下划线。</p>
+      <label for="pwd">控制台密码</label>
+      <div class="field"><svg class="icon"><use href="#lock"/></svg><input id="pwd" name="password" type="password" placeholder="请输入控制台密码" autocomplete="off" required><button type="button" data-act="reveal" class="bare" aria-label="显示密码"><svg class="icon"><use href="#eye"/></svg></button></div>
+      <div id="again" hidden><label for="repeat">确认密码</label>
+      <div class="field"><svg class="icon"><use href="#lock"/></svg><input id="repeat" name="repeat" type="password" placeholder="再次输入密码" autocomplete="new-password" disabled></div></div>
+      <div id="autherr" role="alert"></div>
+      <button class="primary big" type="submit">登录控制台<svg class="icon"><use href="#arrow"/></svg></button>
+      <p class="hint">登录后再用抖音扫码。请勿在此输入抖音密码。</p>
+    </form>
+  </section>
+</main>
+<div id="app" hidden>
+  <header><div class="wrap top"><div class="brand"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>续火花</div><span class="sep"></span><span class="topnote">个人控制台</span>
+    <div class="spacer"></div>
+    <span class="localtime"><svg class="icon"><use href="#clock"/></svg>北京时间 <time id="now"></time></span>
+    <button class="bare" data-act="refresh" aria-label="刷新状态" title="刷新状态"><svg class="icon"><use href="#refresh"/></svg></button>
+    <span class="sep"></span>
+    <button id="profile" class="bare" data-act="profile" aria-label="账号与密码"><svg class="icon"><use href="#person"/></svg><span id="username"></span><svg class="icon"><use href="#down"/></svg></button>
+    <button class="bare" data-act="logout"><svg class="icon"><use href="#logout"/></svg>退出</button>
+  </div></header>
+  <main class="wrap">
+    <div id="offline" role="alert" hidden></div>
+    <div class="cards"><section id="account" class="account box"></section><section id="schedule" class="box plan"></section></div>
+    <div id="alerts" aria-live="polite"></div>
+    <section class="list box">
+      <div class="tools"><h2>好友名单 <span id="total"></span></h2>
+        <div class="field find"><svg class="icon"><use href="#ico-search"/></svg><input id="search" aria-label="搜索好友" type="search" placeholder="搜索好友"></div>
+        <button class="outline" id="edit-btn" data-act="edit"><svg class="icon"><use href="#edit"/></svg>编辑名单</button>
+        <button class="primary" id="add-btn" data-act="add"><svg class="icon"><use href="#plus"/></svg>添加好友</button>
+      </div>
+      <div id="rows"></div>
+    </section>
+    <footer>仅使用本人抖音账号。请在平台允许且好友同意时发送。定时任务按北京时间运行，请在抖音 App 核实送达和火花状态。</footer>
+  </main>
+</div>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>请启用 JavaScript 后使用控制台。</noscript>
+</body>
+</html>

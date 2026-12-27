@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# Runtime data, logs, secrets & user sessions
+data/
+config.json
+*.log
+*.db
+*.sqlite*
+*.pem
+*.key
+panel-secret.json
+enabled.json
+history.json
+schedule.json
+panel-douyin.json
+panel-backup*/
+panel-before-*/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

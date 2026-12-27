@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>抖音登录</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:#f9f6f4;color:#493b39;font:14px/1.4 -apple-system,"Segoe UI","Microsoft Yahei",sans-serif}
+[hidden]{display:none!important}
+#viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:#221e21}
+#display{position:absolute;inset:0}
+#status{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:18px;color:#fcf6f6;pointer-events:none;background:#221e21}
+footer{display:flex;align-items:center;gap:6px;padding:6px 8px;border-top:1px solid #e8e5e5;background:white}
+footer span{font-size:12px;white-space:nowrap;color:#766261;overflow:hidden;text-overflow:ellipsis;margin-right:auto}
+button{font:inherit;font-weight:500;white-space:nowrap;min-height:36px;color:#4f4341;background:#fff;border:1px solid #dfd8d6;border-radius:9px;cursor:pointer;padding:5px 10px;touch-action:manipulation}
+button:active,button[aria-pressed=true]{background:#fff0eb;color:#c83b1e;border-color:#eeaf99}
+button:disabled{opacity:.55;cursor:default}
+#keys{display:grid;grid-template-columns:repeat(12,1fr);gap:5px;padding:7px;background:#f5eeec}
+#keys button{padding:5px;font-size:16px}
+#keys .action{font-size:14px;color:#b5361e}
+@media(max-width:600px){#keys{grid-template-columns:repeat(6,1fr)}footer span{display:none}footer{justify-content:center}footer button{font-size:13px}}
+@media(max-height:340px){footer{padding:2px 5px}button{min-height:29px}#keys{grid-template-columns:repeat(12,1fr)}}
+</style>
+<script type="module" src="/view/view.js"></script>
+</head>
+<body>
+<section id="viewport" aria-label="抖音网页临时登录窗口">
+  <div id="display"></div>
+  <div role="status" id="status">正在连接登录窗口…</div>
+</section>
+<nav id="keys" aria-label="数字键盘" hidden></nav>
+<footer>
+  <span>先点抖音页面上的输入框，再使用数字键盘。</span>
+  <button id="zoom" type="button" disabled aria-pressed="false">放大画面</button>
+  <button id="keyboard" type="button" disabled aria-pressed="false" aria-controls="keys">数字键盘</button>
+</footer>
+</body>
+</html>

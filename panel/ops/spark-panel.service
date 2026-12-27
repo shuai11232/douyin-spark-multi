@@ -1,0 +1,33 @@
+[Unit]
+Description=Spark personal web panel
+After=network.target user@1000.service
+Wants=user@1000.service
+
+[Service]
+Type=simple
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/douyin-spark
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PANEL_ORIGIN=https://YOUR_SERVER_IP:80
+Environment=PANEL_CONCURRENCY=3
+RuntimeDirectory=spark-panel
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ExecStart=/home/ubuntu/douyin-spark/.venv/bin/python -u panel/server.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=multi-user.target

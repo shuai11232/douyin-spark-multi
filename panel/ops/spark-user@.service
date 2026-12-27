@@ -1,0 +1,51 @@
+[Unit]
+Description=Isolated web chat for account %i
+After=network.target
+
+[Service]
+Type=exec
+DynamicUser=yes
+User=sp%i
+StateDirectory=spark-u-%i
+StateDirectoryMode=0700
+WorkingDirectory=/opt/spark-user/app
+Environment=HOME=/var/lib/spark-u-%i
+Environment=SPARK_MEMBER=1
+Environment=SPARK_DISPLAY_SOCKET=/run/job/display.sock
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/spark-user/browsers
+Environment=PYTHONUTF8=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=LANG=C.UTF-8
+ExecStart=/opt/spark-user/venv/bin/python -u /opt/spark-user/app/member.py
+UMask=0077
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=tmpfs
+ProtectSystem=strict
+TemporaryFileSystem=/run:rw,nosuid,nodev
+BindPaths=/run/spark-panel/jobs/%i:/run/job
+BindReadOnlyPaths=/run/systemd/resolve/stub-resolv.conf
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+ProtectProc=invisible
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10 YOUR_SERVER_IP/32 fc00::/7 fe80::/10
+IPAddressDeny=127.0.0.0/8 ::1/128
+IPAddressAllow=127.0.0.53/32
+RuntimeMaxSec=690
+TimeoutStopSec=8
+MemoryMax=1050M
+TasksMax=256
+KillMode=control-group
+StandardOutput=null
+StandardError=null
