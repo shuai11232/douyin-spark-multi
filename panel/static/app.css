@@ -131,7 +131,7 @@ dialog.wide{width:min(740px,96vw)}
 .danger{color:#ba4639}
 .preview{padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap;justify-content:space-between}
 .preview div{max-width:100%;flex:1 1 140px}
-.preview img{max-width:100%;height:auto;max-height:60px;border-radius:7px;background:#f8f5f4}
+.preview>img{max-width:100%;height:auto;max-height:60px;border-radius:7px;background:#f8f5f4}
 .quote{padding:14px;background:var(--pink);font-size:17px;border-radius:10px;white-space:pre-wrap}
 dialog.live{width:min(1330px,98vw);height:min(990px,95dvh)}
 dialog.expanded{width:100vw;height:100dvh;max-height:none;max-width:none;border-radius:0}

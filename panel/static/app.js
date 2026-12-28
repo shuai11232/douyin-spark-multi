@@ -361,7 +361,7 @@ function review(){
  for(const c of p.contacts){
   const pic=String(c.preview||'');
   html+='<div class="preview"><div><strong>'+esc(c.name)+'</strong><p class="sub msg">'+formatMsg(c.message)+'</p></div>'+
-    (pic.startsWith('/api/preview/')?'<img src="'+esc(pic)+'" alt="预览图不可用，请取消并重试">':'预览图不可用')+'</div>';
+    (pic.startsWith('/api/preview/')?'<img class="preview-shot" src="'+esc(pic)+'" alt="预览图不可用，请取消并重试">':'预览图不可用')+'</div>';
  }
  html+='<p class="sub">确认将替换现有名单。仅在平台允许、对方同意时启用。'+(state.schedule.active?'定时已开启，新名单将从下次任务起使用。':'定时发送仍将保持关闭。')+'</p>';
  view('review','确认好友名单 · '+p.contacts.length+' 人',html,button('discard','取消','bare')+button('apply','确定','primary'),'wide');
@@ -590,10 +590,12 @@ document.addEventListener('click',async e=>{
    await post('check',{contacts,revision},'check');break;
  }
  case 'review':review();break;
- case 'apply':
+ case 'apply':{
    if(!state.pending||state.pending.token!==pendingToken)return toast('预览已失效，请重新检查。');
-   if([...modal.querySelectorAll('.preview img')].some(img=>!img.complete||!img.naturalWidth)||modal.querySelectorAll('.preview img').length!==state.pending.contacts.length)return toast('请等待所有截图加载，缺失时请取消后重新检查。');
+   const shots=[...modal.querySelectorAll('.preview > img.preview-shot')];
+   if(shots.length!==state.pending.contacts.length||shots.some(img=>!img.complete||!img.naturalWidth))return toast('请等待所有截图加载，缺失时请取消后重新检查。');
    await post('apply',{token:pendingToken});break;
+ }
  case 'discard':await post('discard');break;
  }
 });
