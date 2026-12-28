@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#fff9f6">
 <meta name="referrer" content="no-referrer">
 <title>续火花 · 个人控制台</title>
-<link rel="stylesheet" href="/app.css">
-<script src="/app.js" defer></script>
+<link rel="stylesheet" href="/app.css?v=8">
+<script src="/app.js?v=8" defer></script>
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -52,6 +52,7 @@
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
 <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6M3 15v6h6M21 9V3h-6m6 12v6h-6"/></symbol>
 <symbol id="alert" viewBox="0 0 24 24"><circle r="9" cx="12" cy="12"/><path d="M12 7v6m0 3v1"/></symbol>
+<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 5.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.2a5.2 4.5 0 0 1 5 5.8"/></symbol>
 </defs></svg>
 <div id="loading" class="loading"><svg class="mark"><use href="#mark"/></svg>正在连接控制台…</div>
 <main id="gate" hidden>
@@ -94,7 +95,7 @@
       <div class="tools"><h2>好友名单 <span id="total"></span></h2>
         <div class="field find"><svg class="icon"><use href="#ico-search"/></svg><input id="search" aria-label="搜索好友" type="search" placeholder="搜索好友"></div>
         <button class="outline" id="edit-btn" data-act="edit"><svg class="icon"><use href="#edit"/></svg>编辑名单</button>
-        <button class="primary" id="add-btn" data-act="add"><svg class="icon"><use href="#plus"/></svg>添加好友</button>
+        <button class="primary" id="add-btn" data-act="pickfriends"><svg class="icon"><use href="#users"/></svg>从抖音选择</button>
       </div>
       <div id="rows"></div>
     </section>

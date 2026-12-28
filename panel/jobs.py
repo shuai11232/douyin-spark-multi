@@ -23,8 +23,8 @@ def run(job):
                 raise s.Stop("找不到唯一的好友。")
             idx, item = targets[0]
             day = s.today()
-            if s.read(s.DATA/"history.json",{}).get(item["name"],{}).get("day") == day:
-                raise s.Stop("今天已经尝试过，未重复发送。")
+            if s.sent_today(s.read(s.DATA/"history.json",{}), item["name"], day):
+                raise s.Stop("今天已发送成功，未重复发送。")
         with s.browser() as page:
             for _ in range(40):
                 if s.has_list(page):
@@ -34,7 +34,13 @@ def run(job):
             s.ensure_chat(page)
             page.wait_for_timeout(1000)
             if kind == "probe":
-                return {"message":"已确认抖音登录有效。"}
+                friends = s.list_conversations(page)
+                msg = f"已确认抖音登录有效，并同步了 {len(friends)} 个近期会话。" if friends else "已确认抖音登录有效。"
+                return {"message": msg, "friends": friends}
+            if kind == "friends":
+                friends = s.list_conversations(page)
+                msg = f"已从抖音同步 {len(friends)} 个近期会话。" if friends else "未读取到近期会话，请确认私信列表有近期聊天。"
+                return {"message": msg, "friends": friends}
             if kind == "check":
                 contacts = s.validate(job["contacts"])
                 dest = Path(job["directory"])
@@ -52,9 +58,13 @@ def run(job):
                         raise s.Stop(f"第 {num+1} 位「{c['name']}」：{exc}") from exc
                 return {"message":"名单检查完成，请核对头像、备注和消息。","ids":checked}
             if kind == "send":
-                ident = s.locate(page, item["name"], ids[idx])
-                s.send(page, item, ident, day)
-                return {"message":f"「{item['name']}」的网页会话出现新气泡，请在抖音确认送达。"}
+                try:
+                    ident = s.locate(page, item["name"], ids[idx])
+                    s.send(page, item, ident, day)
+                    return {"message":f"「{item['name']}」发送成功。"}
+                except (s.Stop, s.BrowserError):
+                    s.mark_failed(item["name"], day)
+                    raise
             raise s.Stop("操作不受支持。")
 
 if __name__=="__main__":

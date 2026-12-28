@@ -61,7 +61,7 @@ def digest(password,salt):
 
 
 def valid_password(password):
-    return type(password) is str and 12<=len(password)<=128 and password.strip() and password.isprintable()
+    return type(password) is str and 6<=len(password)<=128
 
 
 def attempt(table,ip,maximum,seconds):
@@ -98,7 +98,7 @@ async def authenticate(req,body,register=False):
         attempt(ATTEMPTS,ip,8,300)
         record=members.lookup(name.lower())
         if register:
-            state_error(valid_password(password),"请使用 12–128 位密码，不能全是空格或含控制字符。")
+            state_error(valid_password(password),"密码最少需要 6 个字符。")
             state_error(record is None,"这个用户名已被使用，请换一个。",409)
             attempt(SIGNUPS,ip,6,3600)
             salt=secrets.token_hex(16)
@@ -122,7 +122,7 @@ async def authenticate(req,body,register=False):
 
 async def password_update(req,body,token,panel):
     old,new=body.get("oldPassword"),body.get("newPassword")
-    state_error(type(old) is str and 1<=len(old)<=256 and valid_password(new) and new!=old,"请检查密码长度，并使用与原密码不同的新密码。")
+    state_error(type(old) is str and 1<=len(old)<=256 and valid_password(new) and new!=old,"新密码最少需要 6 个字符，且不能与原密码相同。")
     async with AUTH_MUTEX:
         ip=req.headers.get("X-Real-IP","local")
         attempt(ATTEMPTS,ip,7,300)
@@ -163,6 +163,27 @@ def hhmm(text):
     return int(text[:2])*60+int(text[-2:])
 
 
+def clean_friends(raw):
+    if not isinstance(raw, list):
+        return []
+    out = []
+    seen = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        name = item.get("name")
+        if not s.clean(name, 60) or name in seen:
+            continue
+        seen.add(name)
+        streak = str(item.get("streak") or "").strip()[:40]
+        time_text = str(item.get("time") or "").strip()[:30]
+        out.append({"name": name, "streak": streak, "time": time_text,
+                    "duplicate": bool(item.get("duplicate")), "group": bool(item.get("group"))})
+        if len(out) >= 200:
+            break
+    return out
+
+
 class Panel:
     def __init__(self,uid,username):
         self.uid=uid
@@ -171,6 +192,7 @@ class Panel:
         self.data=s.DATA if self.admin else members.HOME/uid
         self.config=s.CONFIG if self.admin else self.data/"config.json"
         self.status=self.data/"panel-douyin.json"
+        self.friends_path=self.data/"friends.json"
         self.socket=RUNTIME/"display.sock" if self.admin else members.RUNTIME/uid/"display.sock"
         self.task={"kind":"","status":"idle","message":"","view":""}
         self.runner=None
@@ -241,7 +263,7 @@ class Panel:
         approved=s.read(self.data/"enabled.json",{}).get("config")==rev
         history=s.read(self.data/"history.json",{})
         contacts=[dict(**entry,day=history.get(entry["name"],{}).get("day",""),
-                       state=history.get(entry["name"],{}).get("state","")) for entry in current]
+                       state=s.normalize_state(history.get(entry["name"],{}).get("state",""))) for entry in current]
         pending=None
         if self.pending and self.pending["owner"]==token:
             tag=self.pending["token"]
@@ -250,7 +272,9 @@ class Panel:
         if task["kind"]=="login" and self.owner!=token and self.busy():
             task.update(view="",message="另一会话正在处理登录。",status="running")
         return reply(dict(username=self.username,admin=self.admin,workspace=AUTH[token][2],contacts=contacts,today=s.today(),revision=rev,approved=approved,
-                          douyin=s.read(self.status,{"status":"unknown","checked":""}),schedule=await self.timer(),
+                          douyin=s.read(self.status,{"status":"unknown","checked":""}),
+                          friends=s.read(self.friends_path,{"updated":"","items":[]}),
+                          schedule=await self.timer(),
                           task=task,pending=pending))
 
 
@@ -279,6 +303,23 @@ class Panel:
             if kind=="check":
                 new=s.validate(body.get("contacts"))
                 self.reset_pending()
+                approved=s.read(self.data/"enabled.json",{})
+                if (current and approved.get("config")==rev
+                        and isinstance(approved.get("ids"),list) and len(approved["ids"])==len(current)):
+                    known={entry["name"]:approved["ids"][i] for i,entry in enumerate(current)}
+                    if all(entry["name"] in known for entry in new):
+                        new_ids=[known[entry["name"]] for entry in new]
+                        with self.exclusive():
+                            state_error(s.fingerprint(self.items())==rev,"名单已更新，请刷新后重试。",409)
+                            try:
+                                s.write(self.config,new)
+                                s.write(self.data/"enabled.json",{"config":s.fingerprint(new),"ids":new_ids,"time":time.time()})
+                            except Exception:
+                                s.write(self.config,current)
+                                s.write(self.data/"enabled.json",approved)
+                                raise
+                        self.message("done","名单已保存。")
+                        return reply({"ok":True,"instant":True,"message":"名单已保存。"})
                 self.start(kind,token,contacts=new,revision=rev)
             elif kind=="apply":
                 pending=self.pending
@@ -321,9 +362,9 @@ class Panel:
                 name=body.get("name")
                 state_error(any(entry["name"]==name for entry in current),"好友不在名单中。")
                 self.approval(current)
-                state_error(s.read(self.data/"history.json",{}).get(name,{}).get("day")!=s.today(),"这位好友今天已有发送记录，未重发。",409)
+                state_error(not s.sent_today(s.read(self.data/"history.json",{}),name,s.today()),"这位好友今天已发送成功，未重发。",409)
                 self.start(kind,token,name=name,revision=rev)
-            elif kind in ("probe","login"):
+            elif kind in ("probe","login","friends"):
                 self.start(kind,token)
             else:
                 raise Failure("未知操作。",404)
@@ -390,6 +431,8 @@ class Panel:
                     result=json.loads(out)
             if result.get("error"):
                 raise Failure(result["error"])
+            if "friends" in result and isinstance(result["friends"], list):
+                s.write(self.friends_path, {"updated": stamp(), "items": clean_friends(result["friends"])})
             if kind=="check" and valid_session(token):
                 self.pending=dict(folder=folder,expires=now()+1800,owner=token,token=secrets.token_hex(16),
                                   contacts=kwargs["contacts"],revision=kwargs["revision"],ids=result["ids"])
@@ -486,6 +529,9 @@ async def handle(req):
     path=req.path
     if req.method=="GET" and path in ("/","/app.css","/app.js"):
         return web.FileResponse(HERE/"static"/(path[1:] or "index.html"))
+    if req.method=="GET" and re.fullmatch(r"/assets/(?:dy|stickers)/[0-9]{1,3}\.webp",path):
+        src=HERE/"static"/path[1:]
+        if src.is_file():return web.FileResponse(src,headers={"Content-Type":"image/webp"})
     if req.method=="POST":
         state_error(req.headers.get("Origin")==PUBLIC and req.headers.get("X-Panel")=="1" and
                     req.content_type=="application/json","页面来源无效，请刷新。",403)
@@ -521,8 +567,9 @@ async def handle(req):
 
 async def headers(req,response):
     view=req.path.startswith("/view/")
+    asset=req.path.startswith("/assets/")
     origin="wss://"+PUBLIC.split("://",1)[1]
-    response.headers.update({"Cache-Control":"no-store","Referrer-Policy":"no-referrer",
+    response.headers.update({"Cache-Control":"public, max-age=86400" if asset else "no-store","Referrer-Policy":"no-referrer",
         "X-Content-Type-Options":"nosniff","X-Frame-Options":"SAMEORIGIN" if view else "DENY",
         "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
         "Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "

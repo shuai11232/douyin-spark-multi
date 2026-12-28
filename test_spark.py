@@ -170,10 +170,21 @@ class Tests(unittest.TestCase):
         self.assertEqual(page.evaluate("sent"), 1)
         with patch.object(s, "today", return_value="2099-12-25"):
             page.evaluate("window.fail=true")
-            with self.assertRaisesRegex(s.Stop, "不确定"):
+            with self.assertRaisesRegex(s.Stop, "失败"):
                 s.send(page, ITEM, "42", s.today())
+            self.assertEqual(s.read(s.DATA / "history.json")[name]["state"], "失败")
+            # Retry is allowed when previous attempt failed
+            page.evaluate("document.querySelector('#history').innerHTML=''")
+            with self.assertRaisesRegex(s.Stop, "失败"):
+                s.send(page, ITEM, "42", s.today())
+            self.assertEqual(page.evaluate("sent"), 3)
+            # Once retry succeeds, no further send is allowed on the same day
+            page.evaluate("window.fail=false; document.querySelector('#history').innerHTML=''")
+            s.process(page, [ITEM], ids)
+            self.assertEqual(page.evaluate("sent"), 4)
+            self.assertEqual(s.read(s.DATA / "history.json")[name]["state"], "成功")
             s.execute("run")
-            self.assertEqual(page.evaluate("sent"), 2)
+            self.assertEqual(page.evaluate("sent"), 4)
         page.locator(s.ROWS).evaluate("el=>el.after(el.cloneNode(true))")
         with self.assertRaises(s.Stop):
             s.match(page, name)
@@ -254,8 +265,8 @@ class Tests(unittest.TestCase):
         with patch.object(s, "today", return_value="2099-12-26"):
             s.locate(page, ITEM["name"], "42")
             s.send(page, {"name": ITEM["name"], "message": "[表情包:续火花]"}, "42", "2099-12-26")
-        self.assertEqual(s.read(s.DATA / "history.json")[ITEM["name"]]["state"], "网页出现新气泡")
-        # Verify batch process continues to next friend even if an earlier friend gets 结果待核对
+        self.assertEqual(s.read(s.DATA / "history.json")[ITEM["name"]]["state"], "成功")
+        # Verify batch process continues to next friend even if an earlier friend fails
         page.evaluate("""() => {
             const r2 = document.createElement('div');
             r2.setAttribute('data-conversation-id', '43');
@@ -277,8 +288,8 @@ class Tests(unittest.TestCase):
             with patch.object(s, "send", side_effect=send_side_effect):
                 s.process(page, [ITEM, item2], ["42", "43"])
             hist = s.read(s.DATA / "history.json")
-            self.assertEqual(hist[ITEM["name"]]["state"], "结果待核对")
-            self.assertEqual(hist[item2["name"]]["state"], "网页出现新气泡")
+            self.assertEqual(hist[ITEM["name"]]["state"], "失败")
+            self.assertEqual(hist[item2["name"]]["state"], "成功")
         (s.DATA / "history.json").unlink(missing_ok=True)
         page.evaluate("""() => {
             window.fail = false;
@@ -289,6 +300,79 @@ class Tests(unittest.TestCase):
             document.querySelectorAll('.MessageItemTextbubbleContent, .componentsemojiemojiPanel, .messageMsgInputiconAction').forEach(e => e.remove());
             document.querySelectorAll('body > img').forEach(e => e.remove());
         }""")
+        self.check_list_conversations_and_scroll(page)
+
+    def check_list_conversations_and_scroll(self, page):
+        # Test list_conversations with wrapper/leaf titles, streaks, duplicates, and virtual scroll
+        page.evaluate("""() => {
+            const list = document.createElement('div');
+            list.className = 'conversationConversationListwrapper';
+            list.style.cssText = 'position:absolute;left:0;top:120px;width:280px;height:160px;overflow-y:scroll';
+            const inner = document.createElement('div');
+            inner.style.cssText = 'position:relative;height:900px';
+            const allRows = [
+                {idx: 0, name: '好友A', streak: '305', time: '02:06'},
+                {idx: 1, name: '重名好友', streak: '', time: '01:50'},
+                {idx: 2, name: '好友B', streak: '重燃中 1/3', time: '01:05'},
+                {idx: 3, name: '重名好友', streak: '', time: '昨天'},
+                {idx: 4, name: '远方好友', streak: '88', time: '03/25'},
+            ];
+            const renderWindow = () => {
+                inner.innerHTML = '';
+                const top = list.scrollTop;
+                const slice = top < 200 ? allRows.slice(0, 3) : allRows.slice(2, 5);
+                for (const r of slice) {
+                    const holder = document.createElement('div');
+                    holder.setAttribute('data-index', String(r.idx));
+                    holder.style.cssText = 'position:absolute;left:0;width:260px;height:60px;top:' + (r.idx * 140) + 'px';
+                    holder.innerHTML =
+                        '<div class="conversationConversationItemwrapper" data-e2e="conversation-item">' +
+                        '<div class="conversationConversationItemtitleWrapper">' +
+                        '<div class="conversationConversationItemtitle">' + r.name + '</div>' +
+                        (r.streak ? '<div class="commonStreaknormalText">' + r.streak + '</div>' : '') +
+                        '<div class="ConversationItemTagNextToTitletimeStr">' + r.time + '</div>' +
+                        '</div></div>';
+                    inner.append(holder);
+                }
+            };
+            list.addEventListener('scroll', renderWindow);
+            list.append(inner);
+            renderWindow();
+            document.body.append(list);
+        }""")
+        found = s.list_conversations(page)
+        by_name = {f["name"]: f for f in found}
+        self.assertIn("好友A", by_name)
+        self.assertEqual(by_name["好友A"]["streak"], "305")
+        self.assertEqual(by_name["好友A"]["time"], "02:06")
+        self.assertFalse(by_name["好友A"]["duplicate"])
+        self.assertIn("好友B", by_name)
+        self.assertEqual(by_name["好友B"]["streak"], "重燃中 1/3")
+        self.assertIn("重名好友", by_name)
+        self.assertTrue(by_name["重名好友"]["duplicate"])
+        self.assertIn("远方好友", by_name)
+        self.assertEqual(by_name["远方好友"]["streak"], "88")
+        # Verify match() scrolls to locate off-screen friend
+        row = s.match(page, "远方好友")
+        self.assertEqual(row.count(), 1)
+        # Verify group chat header with member count suffix like 群名(3) matches while unrelated suffixes do not,
+        # and ensure sibling SVG icons like RightPanelHeadertitleBarMoreIcon never break header()
+        page.evaluate("""() => {
+            const grp = document.createElement('div');
+            grp.className = 'RightPanelHeadertitle';
+            grp.style.cssText = 'position:absolute;top:20px;left:366px;width:80px;height:21px';
+            grp.innerText = '远方好友(3)';
+            const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            icon.setAttribute('class', 'RightPanelHeadertitleBarMoreIcon');
+            icon.style.cssText = 'position:absolute;top:17px;left:1400px;width:24px;height:25px';
+            document.body.append(grp, icon);
+        }""")
+        self.assertIsNotNone(s.header(page, "远方好友"))
+        page.evaluate("() => { document.querySelector('.RightPanelHeadertitle').innerText = '远方好友（12）'; }")
+        self.assertIsNotNone(s.header(page, "远方好友"))
+        page.evaluate("() => { document.querySelector('.RightPanelHeadertitle').innerText = '远方好友(甲)'; }")
+        self.assertIsNone(s.header(page, "远方好友"))
+        page.evaluate("() => { document.querySelectorAll('.RightPanelHeadertitle, .RightPanelHeadertitleBarMoreIcon, .conversationConversationListwrapper').forEach(e => e.remove()); }")
 
 
 if __name__ == "__main__":

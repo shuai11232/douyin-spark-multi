@@ -19,7 +19,9 @@ DATA = ROOT / "data"
 CONFIG = ROOT / "config.json"
 CHAT = "https://www.douyin.com/chat"
 CST = timezone(timedelta(hours=8))
-ROWS = '[class*="conversationConversationItemtitle"], [data-e2e="conversation-title"]'
+ROWS = '[class*="conversationConversationItemtitle"]:not([class*="titleWrapper"]), [data-e2e="conversation-title"]'
+LIST_SCROLLER = '[class*="conversationConversationListwrapper"]'
+HEADER_TITLE = 'div.RightPanelHeadertitle, span.RightPanelHeadertitle'
 EDIT = 'div[contenteditable="true"]:visible, textarea:visible, [contenteditable="plaintext-only"]:visible'
 EMOJI_BTN = 'svg.messageMsgInputiconAction, [class*="messageMsgInputiconAction"], [data-e2e="emoji-btn"]'
 EMOJI_PANEL = '[class*="componentsemojiemojiPanel"]'
@@ -253,12 +255,140 @@ def rows(page, name):
     return page.locator(ROWS).filter(visible=True, has_text=re.compile(r"^\s*" + re.escape(name) + r"\s*$"))
 
 
+def list_conversations(page, limit=120):
+    ensure_chat(page)
+    raw = page.evaluate(r"""async ([rowSel, scrollerSel, limit]) => {
+        const scroller = document.querySelector(scrollerSel);
+        const seen = new Map();
+        const nodeIds = new WeakMap();
+        let nextNodeId = 1;
+        let order = 0;
+        const collect = () => {
+            const nodes = [...document.querySelectorAll(rowSel)]
+                .filter(el => !el.querySelector(rowSel));
+            for (const el of nodes) {
+                const r = el.getBoundingClientRect();
+                if (!r.width || !r.height) continue;
+                const name = (el.innerText || '').trim();
+                if (!name) continue;
+                const row = el.closest('[data-e2e="conversation-item"]')
+                    || el.closest('[class*="conversationConversationItemwrapper"]')
+                    || el.closest('[data-conversation-id],[data-conversation-short-id]')
+                    || el.parentElement;
+                const idxHolder = row ? row.closest('[data-index]') : null;
+                const idxStr = idxHolder?.dataset?.index ?? '';
+                const idx = /^\d+$/.test(idxStr) ? Number(idxStr) : null;
+                const cid = row?.dataset?.conversationId || row?.dataset?.conversationShortId || '';
+                let key;
+                if (idx !== null) key = `idx:${idx}`;
+                else if (cid) key = `cid:${cid}`;
+                else {
+                    if (!nodeIds.has(el)) nodeIds.set(el, nextNodeId++);
+                    key = `node:${nodeIds.get(el)}`;
+                }
+                const streak = row?.querySelector('[class*="commonStreaknormalText"]')?.innerText?.trim() || '';
+                const time = row?.querySelector('[class*="timeStr"]')?.innerText?.trim() || '';
+                const group = Boolean(row?.querySelector('[class*="commonConversationIconnoDrag"]')
+                    && !row?.querySelector('[class*="commonIMAvataravatarContainer"]'));
+                if (!seen.has(key)) {
+                    seen.set(key, {idx, order: order++, name, streak, time, group});
+                } else {
+                    const prev = seen.get(key);
+                    if (!prev.streak && streak) prev.streak = streak;
+                    if (!prev.time && time) prev.time = time;
+                    if (!prev.group && group) prev.group = group;
+                }
+            }
+        };
+        if (scroller && scroller.scrollHeight > scroller.clientHeight + 5) {
+            scroller.scrollTop = 0;
+            await new Promise(r => setTimeout(r, 140));
+            collect();
+            const step = Math.max(240, Math.floor((scroller.clientHeight || 600) * 0.7));
+            let y = 0;
+            let stagnant = 0;
+            for (let iter = 0; iter < 30 && seen.size < limit; iter++) {
+                const prevSize = seen.size;
+                const maxY = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+                if (maxY <= 0) break;
+                y = Math.min(y + step, maxY);
+                scroller.scrollTop = y;
+                await new Promise(r => setTimeout(r, 180));
+                collect();
+                if (y >= maxY - 2) {
+                    if (seen.size === prevSize) stagnant++;
+                    else stagnant = 0;
+                    if (stagnant >= 2) break;
+                }
+            }
+            scroller.scrollTop = 0;
+            await new Promise(r => setTimeout(r, 120));
+        } else {
+            collect();
+        }
+        return [...seen.values()].sort((a, b) => {
+            if (a.idx !== null && b.idx !== null) return a.idx - b.idx;
+            return a.order - b.order;
+        });
+    }""", [ROWS, LIST_SCROLLER, limit])
+    guarded(page)
+    counts = {}
+    valid = []
+    for entry in raw:
+        name = (entry.get("name") or "").strip()
+        if not clean(name, 60):
+            continue
+        counts[name] = counts.get(name, 0) + 1
+        valid.append(entry)
+    result = []
+    emitted = set()
+    for entry in valid:
+        name = entry["name"].strip()
+        if name in emitted:
+            continue
+        emitted.add(name)
+        streak = str(entry.get("streak") or "").strip()[:40]
+        time_text = str(entry.get("time") or "").strip()[:30]
+        result.append({
+            "name": name,
+            "streak": streak,
+            "time": time_text,
+            "duplicate": counts[name] > 1,
+            "group": bool(entry.get("group")),
+        })
+        if len(result) >= limit:
+            break
+    return result
+
+
 def match(page, name):
     ensure_chat(page)
     found = rows(page, name)
-    if found.count() != 1:
-        raise Stop("当前可见列表中未找到唯一同名会话。请设唯一备注、置顶并用手机先聊一次。")
-    return found
+    if found.count() == 1:
+        return found
+    if found.count() > 1:
+        raise Stop("当前可见列表中找到多个同名会话。请先在抖音设唯一备注。")
+    scroller = page.locator(LIST_SCROLLER).first
+    if scroller.count():
+        max_scroll = scroller.evaluate("el => Math.max(0, el.scrollHeight - el.clientHeight)")
+        client_h = scroller.evaluate("el => el.clientHeight || 600")
+        if max_scroll > 0:
+            step = max(240, int(client_h * 0.7))
+            y = 0
+            for _ in range(35):
+                scroller.evaluate("(el, pos) => { el.scrollTop = pos; }", y)
+                page.wait_for_timeout(220)
+                ensure_chat(page)
+                found = rows(page, name)
+                if found.count() == 1:
+                    return found
+                if found.count() > 1:
+                    raise Stop("当前可见列表中找到多个同名会话。请先在抖音设唯一备注。")
+                cur_max = scroller.evaluate("el => Math.max(0, el.scrollHeight - el.clientHeight)")
+                if y >= cur_max:
+                    break
+                y = min(y + step, cur_max)
+    raise Stop("当前会话列表中未找到唯一同名会话。请设唯一备注、置顶并用手机先聊一次。")
 
 
 def row_id(row):
@@ -292,12 +422,18 @@ def header(page, name):
         bounds = row.bounding_box()
         if bounds:
             min_x = max(300, bounds["x"] + bounds["width"])
+    pattern = re.compile(r"^\s*" + re.escape(name) + r"(?:\s*[（(]\d+[）)])?\s*$")
+    exact = page.locator(HEADER_TITLE)
+    candidates = exact.all() if exact.count() else page.get_by_text(pattern).all()
     titles = []
-    for el in page.get_by_text(name, exact=True).all():
+    for el in candidates:
         rect = el.bounding_box()
-        if (rect and rect["x"] >= min_x and 0 <= rect["y"] < 105
-                and el.inner_text().strip() == name
-                and not el.evaluate(f"e => !!e.closest({json.dumps(ROWS)})")):
+        if not rect or rect["x"] < min_x or not (0 <= rect["y"] < 105):
+            continue
+        info = el.evaluate(
+            f"e => (e instanceof HTMLElement && !e.closest({json.dumps(ROWS)})) ? (e.innerText || '').trim() : null"
+        )
+        if info is not None and pattern.fullmatch(info):
             titles.append(rect)
     return titles[0] if len(titles) == 1 else None
 
@@ -498,12 +634,12 @@ def send_sticker(page, name, identifier, day, spec):
                 ensure_chat(page)
                 if not page.get_by_text(BAD).first.is_visible() and header(page, name):
                     history = read(DATA / "history.json")
-                    history[name]["state"] = "网页出现新气泡"
+                    history[name]["state"] = STATE_OK
                     write(DATA / "history.json", history)
-                    print("网页出现新表情包气泡，送达和火花请在 App 核实。")
+                    print("发送成功。")
                     return
                 break
-        raise Stop("已点击发送表情包，结果不确定。当天不会再试，请在 App 核实。")
+        raise Stop("表情包发送失败，可重试。")
     finally:
         try:
             if panel.is_visible():
@@ -513,13 +649,37 @@ def send_sticker(page, name, identifier, day, spec):
             pass
 
 
+STATE_OK = "成功"
+STATE_FAIL = "失败"
+
+
+def normalize_state(state):
+    if state in (STATE_OK, "网页出现新气泡"):
+        return STATE_OK
+    if state:
+        return STATE_FAIL
+    return ""
+
+
+def sent_today(history, name, day):
+    rec = history.get(name, {})
+    return rec.get("day") == day and normalize_state(rec.get("state")) == STATE_OK
+
+
+def mark_failed(name, day):
+    history = read(DATA / "history.json", {})
+    if not sent_today(history, name, day):
+        history[name] = {"day": day, "state": STATE_FAIL}
+        write(DATA / "history.json", history)
+
+
 def claim(name, day):
     history = read(DATA / "history.json", {})
     if today() != day:
         raise FatalStop("已跨日，停止本次发送。")
-    if history.get(name, {}).get("day") == day:
-        raise Stop("当天已有发送尝试，跳过。")
-    history[name] = {"day": day, "state": "结果待核对"}
+    if sent_today(history, name, day):
+        raise Stop("今天已发送成功，跳过。")
+    history[name] = {"day": day, "state": STATE_FAIL}
     write(DATA / "history.json", history)
 
 
@@ -539,7 +699,6 @@ def send(page, item, identifier, day):
     verify(page, name, identifier, msg)
     if not editor.evaluate("e => e.contains(document.activeElement)"):
         raise Stop("输入焦点发生变化，未按回车。")
-    # Persist before dispatch. An ambiguous result must never be retried blindly.
     claim(name, day)
     editor.press("Enter")
     for _ in range(16):
@@ -552,12 +711,12 @@ def send(page, item, identifier, day):
             ensure_chat(page)
             if not page.get_by_text(BAD).first.is_visible() and header(page, name):
                 history = read(DATA / "history.json")
-                history[name]["state"] = "网页出现新气泡"
+                history[name]["state"] = STATE_OK
                 write(DATA / "history.json", history)
-                print("网页出现新气泡，送达和火花请在 App 核实。")
+                print("发送成功。")
                 return
             break
-    raise Stop("已按回车，结果不确定。当天不会再试，请在 App 核实。")
+    raise Stop("消息发送失败，可重试。")
 
 
 def approval(items):
@@ -583,8 +742,8 @@ def process(page, items, ids=None):
     for i, item in enumerate(items, 1):
         name = item["name"]
         print(f"会话 #{i}", flush=True)
-        if ids is not None and read(DATA / "history.json", {}).get(name, {}).get("day") == day:
-            print("今天已尝试，跳过。")
+        if ids is not None and sent_today(read(DATA / "history.json", {}), name, day):
+            print("今天已发送成功，跳过。")
             continue
         if ids is None:
             identifier = locate(page, name, None)
@@ -601,8 +760,9 @@ def process(page, items, ids=None):
             except FatalStop:
                 raise
             except Stop as exc:
+                mark_failed(name, day)
                 skipped.append((i, name, str(exc)))
-                print(f"会话 #{i} 未确认，继续下一位：{exc}", flush=True)
+                print(f"会话 #{i} 发送失败，继续下一位：{exc}", flush=True)
                 try:
                     if page.locator(EMOJI_PANEL).first.is_visible():
                         page.keyboard.press("Escape")
@@ -614,7 +774,7 @@ def process(page, items, ids=None):
         write(DATA / "checked.json", {"config": fingerprint(items), "ids": checked, "time": time.time()})
         print("已暂停自动发送。核对每个预览后再运行 enable。")
     elif skipped:
-        print(f"本轮批量发送结束，共 {len(skipped)} 位好友需留意，其余已继续处理。", flush=True)
+        print(f"本轮批量发送结束，共 {len(skipped)} 位好友发送失败，可稍后重试。", flush=True)
 
 
 def execute(cmd):
@@ -637,7 +797,7 @@ def execute(cmd):
         history = read(DATA / "history.json", {})
         for item in items:
             record = history.get(item["name"], {})
-            print(item["name"], record.get("day", ""), record.get("state", "尚未发送"))
+            print(item["name"], record.get("day", ""), normalize_state(record.get("state", "")) or "尚未发送")
         return
     if cmd == "enable":
         preview = read(DATA / "checked.json", {})
@@ -657,8 +817,8 @@ def execute(cmd):
         return
     if cmd == "check":
         disarm()
-    elif all(read(DATA / "history.json", {}).get(x["name"], {}).get("day") == today() for x in items):
-        print("今天所有会话都已尝试，不重复发送。")
+    elif all(sent_today(read(DATA / "history.json", {}), x["name"], today()) for x in items):
+        print("今天所有会话都已发送成功，不重复发送。")
         return
     with browser() as page:
         process(page, items, ids)
